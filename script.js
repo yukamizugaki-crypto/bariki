@@ -1,203 +1,150 @@
-document.addEventListener('DOMContentLoaded', () => {
-  
-  // ==========================================================================
-  // NAVIGATION & HAMBURGER MENU
-  // ==========================================================================
-  const header = document.getElementById('header');
-  const hamburger = document.getElementById('hamburger');
-  const nav = document.getElementById('nav');
-  const navLinks = nav.querySelectorAll('a');
-
-  // Toggle Hamburger & Menu Drawer
-  hamburger.addEventListener('click', () => {
-    const isExpanded = hamburger.getAttribute('aria-expanded') === 'true';
-    hamburger.setAttribute('aria-expanded', !isExpanded);
-    nav.classList.toggle('header__nav--active');
-  });
-
-  // Close Menu Drawer when clicking nav links
-  navLinks.forEach(link => {
-    link.addEventListener('click', () => {
-      hamburger.setAttribute('aria-expanded', 'false');
-      nav.classList.remove('header__nav--active');
-    });
-  });
-
-  // Change Header Style on Scroll
+// ==========================================
+// 1. ヘッダーのスクロール追従制御
+// ==========================================
+const header = document.getElementById('header');
+if (header) {
   window.addEventListener('scroll', () => {
-    if (window.scrollY > 50) {
-      header.classList.add('header--scrolled');
-    } else {
-      header.classList.remove('header--scrolled');
+    // 50px以上スクロールされたらヘッダーにクラスを付与
+    header.classList.toggle('scrolled', window.scrollY > 50);
+  });
+}
+
+// ==========================================
+// 2. ヒーローエリアのスライドショー
+// ==========================================
+const heroSlides = document.querySelectorAll('.hero-slideshow .hero-bg');
+if (heroSlides.length > 1) {
+  // アニメーションを減らす設定（OS側の設定）を尊重
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let currentHeroSlide = 0;
+
+  const showHeroSlide = (index) => {
+    heroSlides.forEach((slide, slideIndex) => {
+      slide.classList.toggle('is-active', slideIndex === index);
+    });
+  };
+
+  // 初期スライドの表示
+  showHeroSlide(currentHeroSlide);
+
+  // アニメーションが許可されている場合のみ自動切り替えを実行
+  if (!prefersReducedMotion) {
+    window.setInterval(() => {
+      currentHeroSlide = (currentHeroSlide + 1) % heroSlides.length;
+      showHeroSlide(currentHeroSlide);
+    }, 5000);
+  }
+}
+
+// ==========================================
+// 3. ハンバーガーメニュー制御（モバイル対応）
+// ==========================================
+const hamburger = document.getElementById('hamburger');
+const nav = document.getElementById('nav');
+if (hamburger && nav && header) {
+  // ハンバーガーボタンクリック時のメニュー開閉
+  hamburger.addEventListener('click', () => {
+    const isOpen = hamburger.classList.toggle('open');
+    nav.classList.toggle('active', isOpen);
+    header.classList.toggle('nav-open', isOpen);
+    hamburger.setAttribute('aria-expanded', isOpen);
+  });
+
+  // メニュー内のリンククリック時にメニューを閉じる
+  nav.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', () => {
+      hamburger.classList.remove('open');
+      nav.classList.remove('active');
+      header.classList.remove('nav-open');
+      hamburger.setAttribute('aria-expanded', 'false');
+    });
+  });
+}
+
+// ==========================================
+// 4. スクロール時の要素フェードイン（Reveal効果）
+// ==========================================
+const reveals = document.querySelectorAll('.reveal');
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
     }
   });
+}, { threshold: 0.1 });
 
+reveals.forEach(el => revealObserver.observe(el));
 
-  // ==========================================================================
-  // SCROLL REVEAL ANIMATION (Intersection Observer)
-  // ==========================================================================
-  const revealElements = document.querySelectorAll('.reveal');
+// ==========================================
+// 5. 店舗・料理ギャラリーのスライダー
+// ==========================================
+const track = document.getElementById('galleryTrack');
+const dotsContainer = document.getElementById('galleryDots');
+const prevBtn = document.getElementById('galleryPrev');
+const nextBtn = document.getElementById('galleryNext');
+
+if (track) {
+  const slides = track.querySelectorAll('.slide');
+  let current = 0;
   
-  const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('active');
-        observer.unobserve(entry.target); // Trigger only once
-      }
-    });
-  }, {
-    threshold: 0.15,
-    rootMargin: '0px 0px -50px 0px'
-  });
+  // 画面幅に応じて一度に表示するスライド数を決定
+  const getVisibleCount = () => window.innerWidth <= 768 ? 1 : 3;
+  let visible = getVisibleCount();
+  let maxIndex = Math.max(0, slides.length - visible);
+  let dots = [];
 
-  revealElements.forEach(el => revealObserver.observe(el));
-
-
-  // ==========================================================================
-  // GALLERY CAROUSEL
-  // ==========================================================================
-  const track = document.getElementById('galleryTrack');
-  const slides = Array.from(track.children);
-  const prevBtn = document.getElementById('galleryPrev');
-  const nextBtn = document.getElementById('galleryNext');
-  const dotsContainer = document.getElementById('galleryDots');
-  
-  let currentIndex = 0;
-  let slidesPerPage = getSlidesPerPage();
-
-  // Get current number of slides shown per page
-  function getSlidesPerPage() {
-    const width = window.innerWidth;
-    if (width > 1024) return 3;
-    if (width > 768) return 2;
-    return 1;
-  }
-
-  // Create Pagination Dots dynamically
-  function setupDots() {
+  // ページネーション（ドット）の構築
+  function buildDots() {
+    if (!dotsContainer) return;
     dotsContainer.innerHTML = '';
-    const totalDots = slides.length - getSlidesPerPage() + 1;
+    dots = [];
+    visible = getVisibleCount();
+    maxIndex = Math.max(0, slides.length - visible);
     
-    // Safety check if totalDots is less than 1
-    const dotsCount = Math.max(1, totalDots);
-    
-    for (let i = 0; i < dotsCount; i++) {
+    const numDots = maxIndex + 1;
+    for (let i = 0; i < numDots; i++) {
       const dot = document.createElement('button');
-      dot.classList.add('gallery__dot');
-      dot.setAttribute('aria-label', `スライド ${i + 1} を表示`);
-      if (i === currentIndex) dot.classList.add('gallery__dot--active');
-      
-      dot.addEventListener('click', () => {
-        moveToSlide(i);
-      });
+      dot.classList.add('gallery-dot');
+      if (i === 0) dot.classList.add('active');
+      dot.addEventListener('click', () => goToSlide(i));
       dotsContainer.appendChild(dot);
+      dots.push(dot);
     }
   }
 
-  // Update Dots active state
-  function updateDots() {
-    const dots = Array.from(dotsContainer.children);
-    dots.forEach((dot, index) => {
-      if (index === currentIndex) {
-        dot.classList.add('gallery__dot--active');
-      } else {
-        dot.classList.remove('gallery__dot--active');
-      }
-    });
+  // 指定インデックスのスライドへ移動
+  function goToSlide(index) {
+    current = Math.max(0, Math.min(index, maxIndex));
+    const slideWidth = slides[0] ? slides[0].offsetWidth : 0;
+    track.style.transform = `translateX(-${current * slideWidth}px)`;
+    dots.forEach((dot, i) => dot.classList.toggle('active', i === current));
   }
 
-  // Slide to target index
-  function moveToSlide(index) {
-    const maxIndex = slides.length - slidesPerPage;
-    // Bound the index
-    currentIndex = Math.max(0, Math.min(index, maxIndex));
-    
-    // Calculate slide percentage width including margins
-    // Note: CSS uses: flex: 0 0 calc(33.333% - 20px) and margin: 0 10px;
-    // That means one slide takes 100% / slidesPerPage.
-    const slidePercentage = 100 / slidesPerPage;
-    const offset = -(currentIndex * slidePercentage);
-    
-    track.style.transform = `translateX(${offset}%)`;
-    updateDots();
-    updateButtons();
+  // 初期化とナビゲーションのイベント登録
+  buildDots();
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => goToSlide(current - 1));
   }
-
-  // Disable buttons at boundaries
-  function updateButtons() {
-    if (currentIndex === 0) {
-      prevBtn.style.opacity = '0.3';
-      prevBtn.style.pointerEvents = 'none';
-    } else {
-      prevBtn.style.opacity = '1';
-      prevBtn.style.pointerEvents = 'auto';
-    }
-
-    if (currentIndex >= slides.length - slidesPerPage) {
-      nextBtn.style.opacity = '0.3';
-      nextBtn.style.pointerEvents = 'none';
-    } else {
-      nextBtn.style.opacity = '1';
-      nextBtn.style.pointerEvents = 'auto';
-    }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => goToSlide(current + 1));
   }
-
-  // Next Slide Button Click
-  nextBtn.addEventListener('click', () => {
-    moveToSlide(currentIndex + 1);
-  });
-
-  // Prev Slide Button Click
-  prevBtn.addEventListener('click', () => {
-    moveToSlide(currentIndex - 1);
-  });
-
-  // Swipe Support for Touch Devices
-  let startX = 0;
-  let isSwiping = false;
-
-  track.addEventListener('touchstart', (e) => {
-    startX = e.touches[0].clientX;
-    isSwiping = true;
-  }, { passive: true });
-
-  track.addEventListener('touchmove', (e) => {
-    if (!isSwiping) return;
-    const currentX = e.touches[0].clientX;
-    const diffX = startX - currentX;
-    
-    // If user swiped significantly
-    if (Math.abs(diffX) > 50) {
-      if (diffX > 0) {
-        moveToSlide(currentIndex + 1);
-      } else {
-        moveToSlide(currentIndex - 1);
-      }
-      isSwiping = false; // Prevents multiple slides on single touch
-    }
-  }, { passive: true });
-
-  track.addEventListener('touchend', () => {
-    isSwiping = false;
-  });
-
-  // Handle Resize Events (Re-align carousel layout)
-  let resizeTimeout;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimeout);
-    resizeTimeout = setTimeout(() => {
-      const newSlidesPerPage = getSlidesPerPage();
-      if (newSlidesPerPage !== slidesPerPage) {
-        slidesPerPage = newSlidesPerPage;
-        currentIndex = Math.min(currentIndex, slides.length - slidesPerPage);
-        setupDots();
-        moveToSlide(currentIndex);
-      }
-    }, 150);
-  });
-
-  // Initial Carousel Setup
-  setupDots();
-  moveToSlide(0);
   
-});
+  // ウィンドウリサイズ時に再計算
+  window.addEventListener('resize', () => {
+    buildDots();
+    goToSlide(0); // リサイズ時は最初の位置にリセット
+  });
+}
+
+// ==========================================
+// 6. おすすめ料理内の造り盛り合わせスライドショー
+// ==========================================
+const menuCardSlides = document.querySelectorAll('.menu-card-slideshow .menu-slide');
+if (menuCardSlides.length > 1) {
+  let currentMenuCardSlide = 0;
+  window.setInterval(() => {
+    menuCardSlides[currentMenuCardSlide].classList.remove('is-active');
+    currentMenuCardSlide = (currentMenuCardSlide + 1) % menuCardSlides.length;
+    menuCardSlides[currentMenuCardSlide].classList.add('is-active');
+  }, 5000);
+}
