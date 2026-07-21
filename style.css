@@ -649,6 +649,26 @@ footer {
 }
 footer p { font-size: .85rem; margin-bottom: 4px; }
 .footer-accent { color: var(--accent); }
+.footer-sitemap {
+  margin: 20px 0;
+}
+.footer-sitemap ul {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.footer-sitemap a {
+  color: #aaa;
+  font-size: 0.85rem;
+  transition: color 0.3s;
+}
+.footer-sitemap a:hover {
+  color: var(--accent);
+}
 
 /* ===== FLOAT BUTTONS ===== */
 .float-wrap {
